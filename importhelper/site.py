@@ -75,11 +75,14 @@ def _payload(db: Database, cfg: dict, quiet: bool = False) -> dict:
         )
     since = (datetime.now(timezone.utc) - timedelta(days=EVENT_DAYS)).isoformat(timespec="seconds")
     events = [dict(e) for e in db.events(since)]
-    listings = {r["id"]: _listing(r, history) for r in db.all()}
+    # gli annunci di ricerche che non esistono più non si mostrano
+    known = {s["name"] for s in cfg["searches"]}
+    listings = {r["id"]: _listing(r, history) for r in db.all() if r["search"] in known}
     # annunci non più attivi ma citati nelle notifiche: servono per la loro scheda
     missing = list({e["listing_id"] for e in events} - listings.keys())
     for r in db.get(missing):
-        listings[r["id"]] = _listing(r, history)
+        if r["search"] in known:
+            listings[r["id"]] = _listing(r, history)
     temp = {s["name"] for s in cfg["searches"] if not is_saved(s)}
     for l in listings.values():
         l["temp"] = l["search"] in temp      # visibili solo aprendo quella ricerca

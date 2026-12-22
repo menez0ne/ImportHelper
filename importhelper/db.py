@@ -60,10 +60,9 @@ def now() -> str:
 class Database:
     def __init__(self, path: str | Path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        self.conn = sqlite3.connect(str(path))
+        self.conn = sqlite3.connect(str(path), timeout=30)   # server e raccolta possono scrivere insieme
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript(SCHEMA)
-        self.conn.execute("PRAGMA busy_timeout = 30000")   # server e raccolta possono scrivere insieme
         self._migrate_ids()
         # False durante il primo giro: centinaia di "nuovi annunci" non sono una notizia
         self.record_new = True
@@ -181,6 +180,9 @@ class Database:
             for table, col in (("events", "listing_id"), ("price_history", "listing_id"), ("listings", "id")):
                 self.conn.executemany(f"DELETE FROM {table} WHERE {col} = ?", [(i,) for i in ids])
         return len(ids)
+
+    def search_names(self) -> set[str]:
+        return {r[0] for r in self.conn.execute("SELECT DISTINCT search FROM listings")}
 
     def drop_events(self, search: str) -> None:
         """Le ricerche temporanee non generano notifiche."""

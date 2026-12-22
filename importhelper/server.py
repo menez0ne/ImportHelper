@@ -16,6 +16,7 @@ import json
 import os
 import queue
 import re
+import sqlite3
 import sys
 import threading
 import time
@@ -315,12 +316,16 @@ def make_handler(collector: Collector, taxonomy: Taxonomy | None = None):
                 return self._json(collector.status())
             if path == "/api/searches/delete":
                 name = body.get("name", "")
-                if not store.remove(name, cfg["config_searches"]):
+                if not any(s["name"] == name for s in cfg["searches"]):
                     return self._error("Ricerca non trovata", 404)
                 db = Database(ROOT / cfg["database"])
                 try:
+                    # prima gli annunci: se non ci si riesce la ricerca resta nell'elenco e si può riprovare
                     n = db.purge_search(name)
+                    store.remove(name, cfg["config_searches"])
                     build_site(db, app.load_config(), ROOT / "site")
+                except sqlite3.OperationalError:
+                    return self._error("Il database è occupato: riprova tra un minuto.", 503)
                 finally:
                     db.conn.close()
                 return self._json({"deleted": name, "listings_removed": n})

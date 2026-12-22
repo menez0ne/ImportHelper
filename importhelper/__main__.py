@@ -46,12 +46,20 @@ def store() -> SearchStore:
 
 
 def cleanup_temporary(cfg: dict, db: Database) -> list[str]:
-    """Cancella le ricerche temporanee mai salvate e non usate da 7 giorni, con i loro annunci."""
+    """Cancella le ricerche temporanee mai salvate e non usate da 7 giorni, con i loro annunci.
+
+    Cancella anche gli annunci rimasti di ricerche che non esistono più (es. eliminate durante una raccolta).
+    """
     st = store()
     gone = st.expired(cfg["config_searches"])
     for name in gone:
-        st.remove(name, cfg["config_searches"])
         db.purge_search(name)
+        st.remove(name, cfg["config_searches"])
+    # prima i nomi nel database, poi le ricerche: una ricerca appena creata non sembra mai orfana
+    in_db = db.search_names()
+    if st.readable():
+        for name in in_db - {s["name"] for s in st.merged(cfg["config_searches"])}:
+            print(f"Annunci di una ricerca eliminata cancellati: {name} ({db.purge_search(name)})")
     return gone
 
 
@@ -92,6 +100,7 @@ def collect(cfg: dict, db: Database, searches: list[dict] | None = None, on_prog
                         too_cheap += 1
                         continue
                     status = db.upsert(listing, now())
+                    db.commit()   # subito: tra una pagina e l'altra il database deve restare libero per il sito
                     if status in events:
                         events[status].append(listing)
                 gone = db.mark_inactive(source_name, search["name"], started) if found else 0

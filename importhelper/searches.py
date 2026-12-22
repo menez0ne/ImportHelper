@@ -141,6 +141,13 @@ class SearchStore:
         tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
         tmp.replace(self.path)
 
+    def readable(self) -> bool:
+        """False se il file manca o è rovinato: l'elenco delle ricerche salvate non è affidabile."""
+        try:
+            return isinstance(json.loads(self.path.read_text(encoding="utf-8")), dict)
+        except (OSError, ValueError):
+            return False
+
     def merged(self, config_searches: list[dict]) -> list[dict]:
         data = self._load()
         out = [s for s in config_searches if s["name"] not in data["removed"]]

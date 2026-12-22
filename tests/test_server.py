@@ -1,6 +1,7 @@
 """Ricerche dal sito e API del server locale, con una raccolta finta (nessuna richiesta ai siti)."""
 import json
 import shutil
+import sqlite3
 import tempfile
 import threading
 import time
@@ -9,6 +10,7 @@ import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 from importhelper import __main__ as app
 from importhelper import server
@@ -212,6 +214,72 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(app.cleanup_temporary(app.load_config(), db), ["Porsche 911"])
         self.assertEqual(db.conn.execute("SELECT COUNT(*) FROM listings").fetchone()[0], 0)
         db.conn.close()
+
+    def _orphan(self, name="Volkswagen up! Gti"):
+        """Annuncio rimasto nel database di una ricerca che non esiste più, con la sua notifica."""
+        db = Database(self.tmp / app.load_config()["database"])
+        db.upsert(Listing(source="autoscout24", source_id="o1", search=name, url="https://x", title=name), "2026-11-13")
+        db.commit()
+        return db
+
+    def test_orphans_hidden_and_purged(self):
+        """Gli annunci di ricerche eliminate non compaiono nella pagina e vengono cancellati."""
+        self.call("/api/searches", {"make": "Porsche", "model": "911"})
+        self.wait_idle()
+        db = self._orphan()
+        db.upsert(Listing(source="autoscout24", source_id="a1", search="Audi RS5 2026", url="https://x", title="RS5"), "2026-11-13")
+        db.commit()
+        html = self.call("/")[1].decode("utf-8")
+        self.assertNotIn("Volkswagen up! Gti", html)
+        self.assertIn('"search":"Audi RS5 2026"', html)
+        app.cleanup_temporary(app.load_config(), db)
+        self.assertEqual([r["search"] for r in db.all()], ["Audi RS5 2026"])
+        self.assertEqual(len(db.events()), 1)
+        db.conn.close()
+
+    def test_orphans_kept_if_searches_unreadable(self):
+        """Con searches.json mancante o rovinato non si cancella nulla: le ricerche salvate sembrerebbero sparite."""
+        db = self._orphan()
+        path = self.tmp / "data" / "searches.json"
+        path.unlink(missing_ok=True)
+        app.cleanup_temporary(app.load_config(), db)
+        path.write_text("{rotto", encoding="utf-8")
+        app.cleanup_temporary(app.load_config(), db)
+        self.assertEqual(db.count(), 1)
+        db.conn.close()
+
+    def test_delete_during_collection(self):
+        """Durante una raccolta il database resta libero e una ricerca eliminata non lascia annunci."""
+        self.call("/api/searches", {"make": "Porsche", "model": "911"})
+        self.wait_idle()
+        codes = []
+
+        def fetch(search, scfg, http):
+            yield Listing(source="autoscout24", source_id="1", search=search["name"], url="https://x", title="Porsche 911")
+            codes.append(self.call("/api/searches/delete", {"name": search["name"]})[0])   # clic su "Elimina"
+            yield Listing(source="autoscout24", source_id="2", search=search["name"], url="https://x", title="Porsche 911")
+
+        search = {**app.store().find("Porsche 911", []), "sources": ["autoscout24"]}
+
+        class Fx:
+            __init__ = lambda self, path: None
+            to_eur = lambda self, price, currency: price
+
+        with mock.patch.dict(app.SOURCES, {"autoscout24": fetch}), mock.patch.object(app, "Converter", Fx), \
+                mock.patch.object(app, "matches", lambda *a: True):
+            server.Collector._run_search(search, lambda *a, **k: None)
+        self.assertEqual(codes, [200])
+        db = Database(self.tmp / app.load_config()["database"])
+        self.assertEqual(db.count(), 0)
+        db.conn.close()
+
+    def test_delete_failure_keeps_search(self):
+        """Se gli annunci non si possono cancellare la ricerca resta nell'elenco, così si può riprovare."""
+        self.call("/api/searches", {"make": "Porsche", "model": "911"})
+        self.wait_idle()
+        with mock.patch.object(Database, "purge_search", side_effect=sqlite3.OperationalError("database is locked")):
+            self.assertEqual(self.call("/api/searches/delete", {"name": "Porsche 911"})[0], 503)
+        self.assertIn("Porsche 911", [s["name"] for s in self.call("/api/searches")[1]])
 
     def test_pages(self):
         code, html = self.call("/")
