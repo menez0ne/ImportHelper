@@ -535,7 +535,8 @@ button, input, select { font: inherit; color: inherit; }
   };
   var SOURCES = {
     autoscout24: "AutoScout24", marktplaats: "Marktplaats", "2dehands": "2dehands", otomoto: "Otomoto",
-    willhaben: "Willhaben", blocket: "Blocket", finn: "Finn.no", tesla: "Inventario Tesla"
+    willhaben: "Willhaben", blocket: "Blocket", finn: "Finn.no", exclusivecars: "Exclusive Cars",
+    tesla: "Inventario Tesla"
   };
   function sname(s) { return SOURCES[s] || s; }
   function sitesOf(l) { return [l.source].concat((l.also || []).map(function (x) { return x.source; })); }

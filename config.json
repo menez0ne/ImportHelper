@@ -75,6 +75,10 @@
     "max_pages": 5,
     "delay_seconds": 3
   },
+  "exclusivecars": {
+    "max_details": 40,
+    "delay_seconds": 3
+  },
   "disabled_sources": {
     "mobile.de": "blocca le richieste automatiche (403)",
     "leboncoin": "blocca le richieste automatiche (403, protezione anti-bot)",

@@ -17,7 +17,7 @@ from .http import Http
 from .models import Listing, below_min_price, excluded_word, matches
 from .searches import SearchStore, is_saved
 from .site import build as build_site
-from .sources import autoscout24, marktplaats, otomoto, schibsted, tesla, willhaben
+from .sources import autoscout24, exclusivecars, marktplaats, otomoto, schibsted, tesla, willhaben
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = {
@@ -28,6 +28,7 @@ SOURCES = {
     "willhaben": willhaben.fetch,
     "blocket": schibsted.fetch_blocket,
     "finn": schibsted.fetch_finn,
+    "exclusivecars": exclusivecars.fetch,
     "tesla": tesla.fetch,
 }
 
@@ -69,7 +70,7 @@ def collect(cfg: dict, db: Database, searches: list[dict] | None = None, on_prog
             if source_name not in SOURCES or not cfg.get(source_name, {}).get("enabled", True):
                 on_progress("source_skipped", search=search["name"], source=source_name)
                 continue
-            fetch, scfg = SOURCES[source_name], cfg[source_name]
+            fetch, scfg = SOURCES[source_name], cfg.get(source_name, {})   # fonte nuova, non ancora in config.json
             print(f"[{source_name}] {search['name']}...", flush=True)
             on_progress("source_start", search=search["name"], source=source_name)
             # prima volta che un sito viene letto per questa ricerca: i suoi annunci non sono "novità"
