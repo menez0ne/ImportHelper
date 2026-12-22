@@ -7,7 +7,7 @@ prezzo. Gira in locale su Windows: nessun account, nessun dato inviato a terzi.
 ## Funzionalità
 
 - **Ricerca multi-portale**: AutoScout24 (DE, AT, BE, ES, FR, IT, LU, NL), Marktplaats, 2dehands,
-  Otomoto, Willhaben, Blocket, Finn.no.
+  Otomoto, Willhaben, Blocket, Finn.no, Exclusive Cars (concessionario tedesco specializzato in Tesla).
 - **Prezzi in euro** con i cambi ufficiali della BCE.
 - **Scheda per ogni annuncio**: foto, chilometri, anno, Paese, storico del prezzo, link all'originale.
 - **Descrizione del venditore** nella scheda, con la traduzione in italiano se è in un'altra lingua (Google Traduttore). Si legge dal sito alla prima apertura della scheda e resta salvata nel database.

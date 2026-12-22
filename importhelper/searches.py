@@ -18,7 +18,7 @@ from pathlib import Path
 
 DEFAULT_EXCLUDE = ["noleggio", "LOA", "LLD", "lungo termine", "rental", "Miete"]
 TEMP_DAYS = 7
-DEFAULT_SOURCES = ["autoscout24", "marktplaats", "2dehands", "otomoto", "willhaben", "blocket", "finn"]
+DEFAULT_SOURCES = ["autoscout24", "marktplaats", "2dehands", "otomoto", "willhaben", "blocket", "finn", "exclusivecars"]
 
 
 def slug(text: str) -> str:
@@ -114,6 +114,14 @@ def is_saved(search: dict) -> bool:
     return search.get("saved", True)
 
 
+def _with_new_sources(search: dict) -> dict:
+    """Le ricerche Tesla create prima che ci fosse Exclusive Cars la usano comunque."""
+    sources = search.get("sources") or []
+    if search.get("make") != "tesla" or not sources or "exclusivecars" in sources:
+        return search
+    return {**search, "sources": [*sources, "exclusivecars"]}
+
+
 class SearchStore:
     """data/searches.json: {"searches": [...], "removed": [nomi di ricerche di config.json tolte dal sito]}"""
 
@@ -138,7 +146,7 @@ class SearchStore:
         out = [s for s in config_searches if s["name"] not in data["removed"]]
         names = {s["name"] for s in out}
         out += [s for s in data["searches"] if s["name"] not in names]
-        return out
+        return [_with_new_sources(s) for s in out]
 
     def find(self, name: str, config_searches: list[dict]) -> dict | None:
         return next((s for s in self.merged(config_searches) if s["name"].lower() == name.lower()), None)

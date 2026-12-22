@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from importhelper.models import matches
-from importhelper.sources import marktplaats, otomoto, schibsted, willhaben
+from importhelper.sources import exclusivecars, marktplaats, otomoto, schibsted, willhaben
 from importhelper.sources.common import is_model, to_int
 
 F = Path(__file__).with_name("fixtures")
@@ -78,6 +78,52 @@ class SourceTests(unittest.TestCase):
         ls, _ = schibsted.parse(text("finn.html"), RS5, "finn", "NO")
         self.assertEqual((ls[0].year, ls[0].km, ls[0].currency, ls[0].seller_type), (2011, 154100, "NOK", "private"))
         self.assertEqual(ls[1].seller_type, "dealer")
+
+
+class ExclusiveCarsTests(unittest.TestCase):
+    X = {"name": "Tesla Model X Plaid", "make": "tesla", "model": "model-x", "must_contain": ["plaid"], "year_min": 2024}
+
+    def test_parse(self):
+        ls = exclusivecars.parse(text("exclusivecars.html"), self.X)
+        self.assertEqual(len(ls), 3)                     # la Model S e la Mercedes sono scartate
+        l = ls[0]
+        self.assertEqual((l.id, l.title, l.year, l.first_registration, l.km, l.price, l.country, l.power_kw, l.fuel),
+                         ("exclusivecars:model-x-plaid-enhanced-ap-ai-4-matrix-vat@tesla-model-x-plaid",
+                          "Tesla Model X Plaid", 2024, "02/2024", 46777, 91750.0, "DE", 750, "Elettrica"))
+        self.assertEqual([matches(x, self.X) for x in ls], [True, False, False])   # Plaid 2023 e Palladium 2024
+        new = exclusivecars.parse(text("exclusivecars.html"), {"name": "S", "make": "mercedes-benz", "model": "s-580"})[0]
+        self.assertEqual((new.year, new.first_registration, new.condition), (None, "", "new"))
+
+    def test_site_changed(self):
+        with self.assertRaises(ValueError):
+            exclusivecars.parse("<html></html>", self.X)
+
+    def test_fetch_reads_photos_only_for_matches(self):
+        pages = {exclusivecars.URL: text("exclusivecars.html")}
+        calls = []
+
+        class FakeHttp:
+            def get(self, url):
+                calls.append(url)
+                return type("R", (), {"text": pages.get(url) or text("exclusivecars_detail.html")})
+
+        ls = list(exclusivecars.fetch(self.X, {}, FakeHttp()))
+        self.assertEqual(calls, [exclusivecars.URL, ls[0].url])
+        self.assertGreater(len(ls[0].photos), 1)
+        self.assertEqual(len(ls[1].photos), 1)
+
+    def test_description(self):
+        from importhelper.description import extract
+        t = extract(text("exclusivecars_detail.html"))
+        self.assertIn("HIGHLIGHTS\n\nTesla Model X PLAID 1020 PS", t)
+        self.assertNotIn("&amp;", t)
+
+    def test_existing_tesla_searches_get_the_source(self):
+        import tempfile
+        from importhelper.searches import SearchStore
+        old = [{"name": "X", "make": "tesla", "sources": ["autoscout24"]}, {"name": "RS5", "make": "audi", "sources": ["autoscout24"]}]
+        got = SearchStore(Path(tempfile.gettempdir()) / "non-esiste.json").merged(old)
+        self.assertEqual([s["sources"] for s in got], [["autoscout24", "exclusivecars"], ["autoscout24"]])
 
 
 class DuplicateTests(unittest.TestCase):

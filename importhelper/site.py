@@ -28,7 +28,7 @@ def _listing(r, history: dict) -> dict:
     return d
 
 
-SOURCE_PRIORITY = ["autoscout24", "marktplaats", "2dehands", "willhaben", "otomoto", "blocket", "finn"]
+SOURCE_PRIORITY = ["autoscout24", "marktplaats", "2dehands", "willhaben", "otomoto", "blocket", "finn", "exclusivecars"]
 
 
 def _same_car(a: dict, b: dict) -> bool:

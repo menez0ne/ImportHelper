@@ -121,6 +121,10 @@ def extract(page: str) -> str:
             found.append(json.loads('"' + m.group(1) + '"'))
         except ValueError:
             continue
+    # Exclusive Cars: window.EC = {"vehicle": {..., "desc": "..."}}
+    if "window.EC" in page:
+        for m in re.finditer(r'"desc"\s*:\s*("(?:[^"\\]|\\.)*")', page):
+            found.append(json.loads(m.group(1)))
     # HTML: un blocco con "description" nell'id, nella classe o in data-testid (Marktplaats, Otomoto)
     for m in re.finditer(r'<(div|section|p)[^>]*(?:id|class|data-testid)="[^"]*description[^"]*"[^>]*>(.*?)</\1>',
                          page, re.S | re.I):
